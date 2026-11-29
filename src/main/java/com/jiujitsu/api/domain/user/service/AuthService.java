@@ -79,21 +79,34 @@ public class AuthService {
      * SNS 로그인 - 기존 유저 처리
      */
     private AuthResponse handleExistingUser(User user, SnsUserInfo snsUserInfo) {
-        // 관리자 계정은 유저 로그인 불가
-        if (user.getRole() == UserRole.ADMIN) {
-            throw new ErrorException(ErrorCode.AUTHENTICATION_FAILED);
-        }
-        // 탈퇴회원 확인
-        boolean deactivatedWithinGrace = handleUserStatus(user);
+        // 관리자 · 탈퇴회원 확인
+        boolean deactivatedWithinGrace = admitExistingUser(user);
 
         // 회원정보 업데이트
         updateUserInfo(user, snsUserInfo);
 
-        // 토큰 생성
+        return issueTokens(user, deactivatedWithinGrace);
+    }
+
+    /**
+     * 이미 가입된 회원으로 로그인시켜도 되는지 확인 (sns-login · 회원가입 재전송 공통 — #307)
+     * - 관리자 계정은 유저 로그인 불가
+     * - 탈퇴 유예 중이면 복구하고 true, 유예가 지났으면 USER_ACCOUNT_EXPIRED
+     */
+    public boolean admitExistingUser(User user) {
+        if (user.getRole() == UserRole.ADMIN) {
+            throw new ErrorException(ErrorCode.AUTHENTICATION_FAILED);
+        }
+        return handleUserStatus(user);
+    }
+
+    /**
+     * 로그인 토큰 발급 + AuthResponse 생성 (sns-login · 회원가입 공통)
+     */
+    public AuthResponse issueTokens(User user, boolean deactivatedWithinGrace) {
         String accessToken = jwtTokenProvider.createAccessToken(user.getId(), user.getEmail(), user.getRole());
         String refreshToken = jwtTokenProvider.createRefreshToken(user.getId());
 
-        // 응답 세팅
         return authMapper.toAccessResponse(
                 accessToken,
                 refreshToken,
