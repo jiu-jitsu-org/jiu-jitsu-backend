@@ -58,7 +58,9 @@ public class UserService {
      * 회원가입
      * 이미 가입된 소셜 계정이면 새로 만들지 않고 그 회원으로 로그인 응답한다 (#307).
      * 가입은 끝났는데 앱이 응답을 못 받아(시간 초과 · 연결 끊김) 같은 임시 토큰으로 다시 보내도 같은 결과가 나오게 하기 위함.
-     * 같은 가입이 동시에 들어와 늦은 쪽이 sns_id 유니크 제약에 걸리면 먼저 만들어진 회원으로 응답한다.
+     * 같은 가입이 동시에 들어오면 늦은 쪽은 두 곳에서 막힐 수 있다. 둘 다 먼저 만들어진 회원으로 응답한다
+     * - 먼저 온 가입이 내 닉네임 확인 전에 커밋됨 → 내 닉네임에 막힘 (NICKNAME_DUPLICATED)
+     * - 먼저 온 가입이 내 닉네임 확인 뒤에 커밋됨(또는 내 저장 시점에 커밋 대기 중) → sns_id 유니크 위반
      * 에러가 난 트랜잭션은 다시 쓸 수 없으므로(PostgreSQL) TransactionTemplate 으로 나눠 실행한다 (신고 · 좋아요와 같음)
      */
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
@@ -72,17 +74,32 @@ public class UserService {
         try {
             return transactionTemplate.execute(status -> signUpOrLogin(tempUserInfo, createProfileRequest));
         } catch (DataIntegrityViolationException e) {
-            // 유니크 위반이고, 다시 읽었을 때 그 소셜 계정 회원이 있을 때만 동시 가입으로 본다. 그 밖의 위반은 그대로 드러낸다
+            // 유니크 위반이 아니면(FK · CHECK 등) 그대로 드러낸다
             if (!ConstraintViolationUtil.isUniqueViolation(e)) {
                 throw e;
             }
-            // 원인 메시지에는 sns_id 값이 담기므로 남기지 않는다
-            log.info("회원가입 동시 요청 충돌 → 기존 회원으로 응답 snsProvider={}", tempUserInfo.snsProvider());
-            return transactionTemplate.execute(status -> userRepository
-                    .findBySnsProviderAndSnsId(tempUserInfo.snsProvider(), tempUserInfo.snsId())
-                    .map(this::loginExistingUser)
-                    .orElseThrow(() -> e));
+            return loginIfAlreadySignedUp(tempUserInfo, e);
+        } catch (ErrorException e) {
+            if (e.getErrorCode() != ErrorCode.NICKNAME_DUPLICATED) {
+                throw e;
+            }
+            return loginIfAlreadySignedUp(tempUserInfo, e);
         }
+    }
+
+    /**
+     * 회원가입 - 동시 요청 충돌 뒤 새 트랜잭션에서 다시 읽어, 그 소셜 계정 회원이 있으면 그 회원으로 응답한다.
+     * 없으면 동시 가입이 아니다(다른 사람이 쓰는 닉네임 등) → 원래 오류를 그대로 던진다
+     */
+    private AuthResponse loginIfAlreadySignedUp(TempUserInfo tempUserInfo, RuntimeException original) {
+        return transactionTemplate.execute(status -> userRepository
+                .findBySnsProviderAndSnsId(tempUserInfo.snsProvider(), tempUserInfo.snsId())
+                .map(user -> {
+                    log.info("회원가입 동시 요청 충돌 → 기존 회원으로 응답 userId={} cause={}",
+                            user.getId(), original.getClass().getSimpleName());
+                    return loginExistingUser(user);
+                })
+                .orElseThrow(() -> original));
     }
 
     /**
@@ -106,7 +123,7 @@ public class UserService {
         // 회원정보 생성
         User user = createNewUser(tempUserInfo, nickname, isMarketingAgreed);
 
-        // 응답 생성(토큰 생성)
+        // 응답 생성(토큰 생성). 새 회원이라 탈퇴 복구 아님(deactivatedWithinGrace=false)
         return authService.issueTokens(user, false);
     }
 

@@ -42,6 +42,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -186,6 +187,37 @@ class UserServiceSignUpTest {
     }
 
     @Test
+    @DisplayName("동시 요청에서 내 snsId 확인 뒤 · 닉네임 확인 전에 먼저 온 가입이 커밋돼도, 내 닉네임에 막히지(R0003) 않고 그 회원의 토큰을 받는다")
+    void concurrentSignUp_otherCommitsBeforeNicknameCheck_returnsExistingUser() throws Exception {
+        CountDownLatch firstDone = new CountDownLatch(1);
+        bothSeeNoUserBeforeWriting();
+        secondNicknameCheckWaitsFor(firstDone);
+
+        List<AuthResponse> responses = runConcurrently(2, firstDone);
+
+        assertThat(responses).extracting(r -> r.userInfo().userId()).containsOnly(responses.get(0).userInfo().userId());
+        assertThat(userRows()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("다른 회원이 쓰는 닉네임이면 지금처럼 NICKNAME_DUPLICATED")
+    void signUp_nicknameTakenByOther_rejected() {
+        String nickname = nickname();
+        tx.executeWithoutResult(s -> em.persist(User.builder()
+                .snsProvider(SnsProvider.KAKAO)
+                .snsId(UUID.randomUUID().toString())
+                .nickname(nickname)
+                .role(UserRole.USER)
+                .status(UserStatus.ACTIVE)
+                .build()));
+
+        assertThatThrownBy(() -> signUp(nickname))
+                .isInstanceOf(ErrorException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.NICKNAME_DUPLICATED);
+        assertThat(userRows()).isZero();
+    }
+
+    @Test
     @DisplayName("유니크 위반이 아닌 무결성 오류는 삼키지 않고 그대로 던진다")
     void integrityError_notUnique_rethrown() {
         DataIntegrityViolationException notUnique = new DataIntegrityViolationException("fk",
@@ -219,7 +251,24 @@ class UserServiceSignUpTest {
         }).when(userRepository).findBySnsProviderAndSnsId(any(), anyString());
     }
 
+    // 닉네임 중복 확인은 먼저 온 쪽만 바로 하고, 늦은 쪽은 먼저 온 요청이 커밋된 뒤에 한다 → 늦은 쪽에 내 행이 보인다
+    private void secondNicknameCheckWaitsFor(CountDownLatch firstDone) {
+        AtomicInteger checks = new AtomicInteger();
+        Answer<?> real = mockingDetails(userRepository).getMockCreationSettings().getDefaultAnswer();
+        doAnswer(invocation -> {
+            if (checks.getAndIncrement() == 1) {
+                assertThat(firstDone.await(5, TimeUnit.SECONDS)).isTrue();
+            }
+            return real.answer(invocation);
+        }).when(userRepository).findByNickname(anyString());
+    }
+
     private List<AuthResponse> runConcurrently(int requests) throws Exception {
+        return runConcurrently(requests, new CountDownLatch(1));
+    }
+
+    // 요청이 끝날 때마다(커밋 후) done 을 내린다
+    private List<AuthResponse> runConcurrently(int requests, CountDownLatch done) throws Exception {
         String nickname = nickname();
         ExecutorService pool = Executors.newFixedThreadPool(requests);
         try {
@@ -230,6 +279,7 @@ class UserServiceSignUpTest {
                         return signUp(nickname);
                     } finally {
                         RequestContextHolder.resetRequestAttributes();
+                        done.countDown();
                     }
                 }));
             }
