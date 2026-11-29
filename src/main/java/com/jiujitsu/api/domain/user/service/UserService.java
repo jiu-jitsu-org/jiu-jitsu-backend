@@ -7,7 +7,6 @@ import com.jiujitsu.api.domain.notice.repository.UserNoticeSettingRepository;
 import com.jiujitsu.api.domain.user.dto.*;
 import com.jiujitsu.api.domain.user.entity.*;
 import com.jiujitsu.api.domain.user.factory.UserFactory;
-import com.jiujitsu.api.domain.user.mapper.AuthMapper;
 import com.jiujitsu.api.domain.user.mapper.UserMapper;
 import com.jiujitsu.api.domain.user.repository.UserAppInfoRepository;
 import com.jiujitsu.api.domain.user.repository.UserRepository;
@@ -18,12 +17,16 @@ import com.jiujitsu.api.global.exception.ErrorException;
 import com.jiujitsu.api.global.profanity.ProfanityFilter;
 import com.jiujitsu.api.global.security.JwtTokenProvider;
 import com.jiujitsu.api.global.security.TokenBlacklistService;
+import com.jiujitsu.api.global.util.ConstraintViolationUtil;
 import com.jiujitsu.api.global.util.AuthenticationUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -45,20 +48,53 @@ public class UserService {
     private final JwtTokenProvider jwtTokenProvider;
     private final AuthenticationFacade authenticationFacade;
     private final SnsClientFactory snsClientFactory;
-    private final AuthMapper authMapper;
     private final UserFactory userFactory;
     private final UserMapper userMapper;
     private final ProfanityFilter profanityFilter;
+    private final AuthService authService;
+    private final TransactionTemplate transactionTemplate;
 
     /**
-     * 회원가입 - 로직 분리
+     * 회원가입
+     * 이미 가입된 소셜 계정이면 새로 만들지 않고 그 회원으로 로그인 응답한다 (#307).
+     * 가입은 끝났는데 앱이 응답을 못 받아(시간 초과 · 연결 끊김) 같은 임시 토큰으로 다시 보내도 같은 결과가 나오게 하기 위함.
+     * 같은 가입이 동시에 들어와 늦은 쪽이 sns_id 유니크 제약에 걸리면 먼저 만들어진 회원으로 응답한다.
+     * 에러가 난 트랜잭션은 다시 쓸 수 없으므로(PostgreSQL) TransactionTemplate 으로 나눠 실행한다 (신고 · 좋아요와 같음)
      */
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public AuthResponse createUser(CreateProfileRequest createProfileRequest) {
         // 임시 유저 정보
         String tempToken = AuthenticationUtil.getCurrentToken()
                 .orElseThrow(() -> new ErrorException(ErrorCode.NO_TOKEN));
 
         TempUserInfo tempUserInfo = jwtTokenProvider.parseTemporaryToken(tempToken);
+
+        try {
+            return transactionTemplate.execute(status -> signUpOrLogin(tempUserInfo, createProfileRequest));
+        } catch (DataIntegrityViolationException e) {
+            // 유니크 위반이고, 다시 읽었을 때 그 소셜 계정 회원이 있을 때만 동시 가입으로 본다. 그 밖의 위반은 그대로 드러낸다
+            if (!ConstraintViolationUtil.isUniqueViolation(e)) {
+                throw e;
+            }
+            // 원인 메시지에는 sns_id 값이 담기므로 남기지 않는다
+            log.info("회원가입 동시 요청 충돌 → 기존 회원으로 응답 snsProvider={}", tempUserInfo.snsProvider());
+            return transactionTemplate.execute(status -> userRepository
+                    .findBySnsProviderAndSnsId(tempUserInfo.snsProvider(), tempUserInfo.snsId())
+                    .map(this::loginExistingUser)
+                    .orElseThrow(() -> e));
+        }
+    }
+
+    /**
+     * 회원가입 - 가입된 소셜 계정이면 그 회원으로 로그인, 아니면 신규 생성
+     */
+    private AuthResponse signUpOrLogin(TempUserInfo tempUserInfo, CreateProfileRequest createProfileRequest) {
+        // 재전송: 본문(닉네임 · 마케팅 동의)은 무시한다. 닉네임 검증보다 먼저 봐야 내 닉네임에 막히지(R0003) 않는다
+        Optional<User> existingUser = userRepository.findBySnsProviderAndSnsId(
+                tempUserInfo.snsProvider(), tempUserInfo.snsId());
+        if (existingUser.isPresent()) {
+            return loginExistingUser(existingUser.get());
+        }
 
         // 닉네임 valid 체크
         String nickname = StringUtils.trimToEmpty(createProfileRequest.nickname());
@@ -71,7 +107,15 @@ public class UserService {
         User user = createNewUser(tempUserInfo, nickname, isMarketingAgreed);
 
         // 응답 생성(토큰 생성)
-        return generateAuthResponse(user);
+        return authService.issueTokens(user, false);
+    }
+
+    /**
+     * 회원가입 - 이미 가입된 회원으로 응답 (관리자 · 탈퇴 처리는 sns-login 과 같음)
+     */
+    private AuthResponse loginExistingUser(User user) {
+        boolean deactivatedWithinGrace = authService.admitExistingUser(user);
+        return authService.issueTokens(user, deactivatedWithinGrace);
     }
 
     /**
@@ -91,18 +135,6 @@ public class UserService {
                 new UserNoticeSetting(user, isMarketingAgreed));
         user.setUserNoticeSetting(userNoticeSetting);
         return userRepository.save(user);
-    }
-
-    /**
-     * 회원가입 - 로그인 토큰 / AuthResponse 생성
-     */
-    private AuthResponse generateAuthResponse(User user) {
-        String accessToken = jwtTokenProvider.createAccessToken(user.getId(), user.getEmail(), user.getRole());
-        String refreshToken = jwtTokenProvider.createRefreshToken(user.getId());
-
-        UserInfo userInfo = userFactory.createUserInfo(user, false);
-
-        return authMapper.toAccessResponse(accessToken, refreshToken, userInfo);
     }
 
     /**
