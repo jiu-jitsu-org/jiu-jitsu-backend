@@ -29,9 +29,12 @@ public class UserController {
 
     @Operation(
             summary = "회원 가입",
-            description = "인증정보, 닉네임, SNS 정보를 저장합니다."
+            description = "인증정보, 닉네임, SNS 정보를 저장합니다. " +
+                    "임시 토큰의 소셜 계정이 이미 가입돼 있으면(응답을 못 받고 다시 보낸 경우 등) 새로 만들지 않고 " +
+                    "그 회원의 토큰을 돌려줍니다. 이때 요청의 닉네임 · 마케팅 동의는 무시하고, 관리자 · 탈퇴 회원 처리는 SNS 로그인과 같습니다."
     )
-    @ApiErrorCodeExamples({ErrorCode.NICKNAME_DUPLICATED, ErrorCode.NICKNAME_VALIDATION})
+    @ApiErrorCodeExamples({ErrorCode.NICKNAME_DUPLICATED, ErrorCode.NICKNAME_VALIDATION,
+            ErrorCode.AUTHENTICATION_FAILED, ErrorCode.USER_ACCOUNT_EXPIRED})
     @PostMapping
     public AuthResponse createUser(@Valid @RequestBody CreateProfileRequest createProfileRequest) {
         return userService.createUser(createProfileRequest);

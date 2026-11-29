@@ -228,8 +228,9 @@ public class BoardService {
      * 게시물 작성
      */
     public BoardResponse create(BoardCreateRequest request) {
-        // 금칙어 검사
+        // 금칙어 검사 (제목·본문·태그)
         profanityFilter.validate(request.title(), request.bodyOrEmpty());
+        profanityFilter.validateTags(request.tagsOrEmpty());
 
         // 로그인 유저 조회
         User user = authenticationFacade.getCurrentUser();
@@ -262,7 +263,9 @@ public class BoardService {
         // 권한 체크
         board.validateOwner(authenticationFacade.getCurrentUser());
 
+        // 금칙어 검사 (제목·본문·태그)
         profanityFilter.validate(request.getTitle(), request.getBody());
+        profanityFilter.validateTags(request.getTags());
 
         if (request.getCategoryId() != null) {
             board.changeCategory(boardCategoryService.findActiveCategory(request.getCategoryId()));
