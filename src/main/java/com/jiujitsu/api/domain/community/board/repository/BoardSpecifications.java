@@ -74,4 +74,15 @@ public final class BoardSpecifications {
         }
         return cb.lower(result);
     }
+
+    // ── 어드민 전용 ──────────────────────────────────────────────────────────
+
+    /** 상태 필터 (ALL: 조건 없음, NORMAL: hiddenAt IS NULL, HIDDEN: hiddenAt IS NOT NULL) */
+    public static Specification<Board> withStatus(com.jiujitsu.api.domain.community.board.dto.AdminBoardStatus status) {
+        return (root, query, cb) -> switch (status) {
+            case NORMAL -> cb.isNull(root.get("hiddenAt"));
+            case HIDDEN -> cb.isNotNull(root.get("hiddenAt"));
+            default -> cb.conjunction();
+        };
+    }
 }
