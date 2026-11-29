@@ -9,6 +9,7 @@ import com.jiujitsu.api.domain.community.report.dto.AdminReportListResponse;
 import com.jiujitsu.api.domain.community.report.dto.ReportCreateRequest;
 import com.jiujitsu.api.domain.community.report.entity.Report;
 import com.jiujitsu.api.domain.community.report.entity.ReportType;
+import com.jiujitsu.api.domain.community.report.entity.ContentStatus;
 import com.jiujitsu.api.domain.community.report.mapper.ReportMapper;
 import com.jiujitsu.api.domain.community.report.repository.ReportCountProjection;
 import com.jiujitsu.api.domain.community.report.repository.ReportRepository;
@@ -159,20 +160,29 @@ public class ReportService {
                 case BOARD -> {
                     Board board = boardMap.get(report.getTargetId());
                     String preview = board != null ? board.getTitle() + " " + board.getBody() : "";
-                    boolean hidden = board != null && board.isHidden();
-                    yield reportMapper.toAdminListResponse(report, preview, count, hidden);
+                    ContentStatus status = board == null ? ContentStatus.DELETED
+                            : board.isHidden() ? ContentStatus.HIDDEN : ContentStatus.NORMAL;
+                    User author = board != null ? board.getCreatedBy() : null;
+                    yield reportMapper.toAdminListResponse(report, preview, count, status,
+                            author != null ? author.getId() : null,
+                            author != null ? author.getNickname() : null);
                 }
                 case COMMENT -> {
                     CommunityComments comment = commentMap.get(report.getTargetId());
                     String preview = comment != null ? comment.getBody() : "";
-                    boolean hidden = comment != null && comment.isHidden();
-                    yield reportMapper.toAdminListResponse(report, preview, count, hidden);
+                    ContentStatus status = comment == null ? ContentStatus.DELETED
+                            : comment.isDeleted() ? ContentStatus.DELETED
+                            : comment.isHidden() ? ContentStatus.HIDDEN : ContentStatus.NORMAL;
+                    User author = comment != null ? comment.getCreatedBy() : null;
+                    yield reportMapper.toAdminListResponse(report, preview, count, status,
+                            author != null ? author.getId() : null,
+                            author != null ? author.getNickname() : null);
                 }
-                // 회원 신고: 미리보기는 지금 닉네임, 숨김 개념 없음 (자동 처리 없음)
+                // 회원 신고: 미리보기는 지금 닉네임, 작성자·상태 개념 없음
                 case USER -> {
                     User user = userMap.get(report.getTargetId());
                     String preview = user != null && user.getNickname() != null ? user.getNickname() : "";
-                    yield reportMapper.toAdminListResponse(report, preview, count, false);
+                    yield reportMapper.toAdminListResponse(report, preview, count, null, null, null);
                 }
             };
         });
