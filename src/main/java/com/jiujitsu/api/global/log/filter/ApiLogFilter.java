@@ -32,14 +32,17 @@ public class ApiLogFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
 
         LocalDateTime requestedAt = LocalDateTime.now();
+        long startMs = System.currentTimeMillis();
         try {
             filterChain.doFilter(request, response);
         } finally {
-            saveLog(request, response, requestedAt);
+            long durationMs = System.currentTimeMillis() - startMs;
+            saveLog(request, response, requestedAt, durationMs);
         }
     }
 
-    private void saveLog(HttpServletRequest request, HttpServletResponse response, LocalDateTime requestedAt) {
+    private void saveLog(HttpServletRequest request, HttpServletResponse response,
+                         LocalDateTime requestedAt, long durationMs) {
         try {
             int statusCode = response.getStatus();
             boolean success = statusCode < 400;
@@ -56,6 +59,7 @@ public class ApiLogFilter extends OncePerRequestFilter {
                     .ipAddress(getClientIp(request))
                     .method(request.getMethod())
                     .uri(request.getRequestURI())
+                    .durationMs(durationMs)
                     .build();
 
             apiLogService.save(apiLog);
