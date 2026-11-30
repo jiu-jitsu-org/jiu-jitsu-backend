@@ -36,6 +36,8 @@ public enum ErrorCode {
     COMPETITION_SOURCE_ALREADY_EXISTS(400, "R0018", "이 대회에 이미 출처가 연결되어 있습니다."),
     ANNOUNCEMENT_NOT_FOUND(404, "C0015", "존재하지 않는 공지입니다."),
     BANNED_WORD_DETECTED(400, "C0016", "금칙어가 포함되어 있습니다."),
+    BANNED_WORD_NOT_FOUND(404, "S0001", "존재하지 않는 금칙어입니다."),
+    BANNED_WORD_ALREADY_EXISTS(409, "S0002", "이미 등록된 금칙어입니다."),
     EMAIL_DUPLICATED(400, "R0006", "이미 사용중인 이메일입니다."),
     COMPETITION_PIN_LIMIT_EXCEEDED(400, "R0007", "대표 기록은 3개까지 고정할 수 있습니다."),
     COMPETITION_DUPLICATED(400, "R0008", "같은 연도에 같은 이름의 대회가 중복되었습니다."),
