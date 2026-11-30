@@ -14,7 +14,8 @@ public record ApiLogResponse(
         Long userId,
         String ipAddress,
         String method,
-        String uri
+        String uri,
+        Long durationMs
 ) {
     public static ApiLogResponse from(ApiLog apiLog) {
         return new ApiLogResponse(
@@ -27,7 +28,8 @@ public record ApiLogResponse(
                 apiLog.getUserId(),
                 apiLog.getIpAddress(),
                 apiLog.getMethod(),
-                apiLog.getUri()
+                apiLog.getUri(),
+                apiLog.getDurationMs()
         );
     }
 }
