@@ -42,11 +42,17 @@ public class NoticeController {
         return noticeService.getNoticeList();
     }
 
-    @Operation(summary = "알림 모두 읽음 처리", description = "모든 알림을 읽음 처리합니다.")
+    @Operation(summary = "알림 모두 읽음 처리",
+            description = "알림을 읽음 처리합니다.\n\n"
+                    + "- `lastNoticeId` 없음: 전체 읽음 처리\n"
+                    + "- `lastNoticeId` 있음: 해당 ID 이하의 알림만 읽음 처리. 화면을 열었을 때 보였던 가장 위(최신) 알림 ID를 보내 주세요")
     @LoginErrorExamples
     @PutMapping
-    public Boolean readAllNotice() {
-        return noticeService.readAllNotice();
+    public Boolean readAllNotice(
+            @Parameter(name = "lastNoticeId", description = "이 ID 이하의 알림만 읽음 처리. 생략하면 전체 읽음", required = false)
+            @RequestParam(name = "lastNoticeId", required = false) Long lastNoticeId
+    ) {
+        return noticeService.readAllNotice(lastNoticeId);
     }
 
     @Operation(summary = "알림 개별 읽음 처리", description = "개별 알림을 읽음 처리합니다.")
