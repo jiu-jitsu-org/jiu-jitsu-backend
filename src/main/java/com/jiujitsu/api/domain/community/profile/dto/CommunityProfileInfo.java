@@ -11,8 +11,8 @@ import com.jiujitsu.api.domain.user.entity.UserStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 public record CommunityProfileInfo(
-        Long id,
-        String nickname,
+        @Schema(description = "유저 ID. 탈퇴 회원·차단 작성자이면 null") Long id,
+        @Schema(description = "닉네임. 탈퇴 회원이면 \"탈퇴회원\", 차단된 작성자이면 null") String nickname,
         ImageInfo profileImage,
         @Schema(description = "벨트 등급 (미입력 시 null)", example = "BLUE") BeltRank beltRank,
         @Schema(description = "그랄 (미입력 시 null)", example = "STRIPE_2") BeltStripe beltStripe,
