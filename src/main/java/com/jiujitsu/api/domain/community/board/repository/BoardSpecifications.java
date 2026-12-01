@@ -75,6 +75,20 @@ public final class BoardSpecifications {
         return cb.lower(result);
     }
 
+    /**
+     * 커서 페이징: 주어진 기준 시각보다 이전에 등록된 글, 또는 같은 시각이면 boardId 가 더 작은 글
+     * (createdAt DESC, id DESC 정렬 기준)
+     */
+    public static Specification<Board> beforeCursor(java.time.LocalDateTime cursorCreatedAt, Long cursorBoardId) {
+        return (root, query, cb) -> cb.or(
+                cb.lessThan(root.get("createdAt"), cursorCreatedAt),
+                cb.and(
+                        cb.equal(root.get("createdAt"), cursorCreatedAt),
+                        cb.lessThan(root.get("id"), cursorBoardId)
+                )
+        );
+    }
+
     // ── 어드민 전용 ──────────────────────────────────────────────────────────
 
     /** 상태 필터 (ALL: 조건 없음, NORMAL: hiddenAt IS NULL, HIDDEN: hiddenAt IS NOT NULL) */

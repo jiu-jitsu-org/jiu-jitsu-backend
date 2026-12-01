@@ -105,6 +105,13 @@ public class BoardService {
         if (competitionId != null) {
             condition = condition.and(BoardSpecifications.inCompetition(competitionId));
         }
+        // 커서 페이징: cursorId(contentId) 가 있으면 그 글 다음부터 조회 (page=0 고정)
+        if (boardListRequest.cursorId() != null) {
+            Board cursorBoard = boardRepository.findByContent_Id(boardListRequest.cursorId())
+                    .orElseThrow(() -> new ErrorException(ErrorCode.BOARD_NOT_FOUND));
+            condition = condition.and(BoardSpecifications.beforeCursor(cursorBoard.getCreatedAt(), cursorBoard.getId()));
+            pageable = PageRequest.of(0, pageable.getPageSize(), pageable.getSort());
+        }
         Page<Board> page = boardRepository.findAll(condition, pageable);
 
         return mapBoardsToResponse(page);
