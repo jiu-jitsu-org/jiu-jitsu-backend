@@ -196,14 +196,16 @@ public class NoticeService {
 
     /**
      * 알림 모두 읽음 처리
+     * - lastNoticeId 가 있으면 그 ID 이하의 알림만 읽음 처리 (화면에 보인 알림까지만)
+     * - lastNoticeId 가 없으면 전체 읽음 처리
      */
-    public Boolean readAllNotice() {
+    public Boolean readAllNotice(Long lastNoticeId) {
         User user = authenticationFacade.getCurrentUser();
 
-        // 알림 조회
-        List<Notice> notices = noticeRepository.findByUserId(user.getId());
+        List<Notice> notices = lastNoticeId != null
+                ? noticeRepository.findByUserIdAndIdLessThanEqual(user.getId(), lastNoticeId)
+                : noticeRepository.findByUserId(user.getId());
 
-        // 읽음 처리
         notices.forEach(Notice::setRead);
         return true;
     }
