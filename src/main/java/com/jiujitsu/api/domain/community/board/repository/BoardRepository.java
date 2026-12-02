@@ -23,6 +23,15 @@ public interface BoardRepository extends JpaRepository<Board, Long>, JpaSpecific
     @Query("SELECT b FROM Board b WHERE b.content.id IN :contentIds")
     List<Board> findAllByContentIdIn(@Param("contentIds") List<Long> contentIds);
 
+    // 대회별 연결된 글 수 [competitionId, count] (숨김 제외)
+    @Query("""
+            SELECT b.competition.id, COUNT(b)
+            FROM Board b
+            WHERE b.competition.id IN :competitionIds AND b.hiddenAt IS NULL
+            GROUP BY b.competition.id
+            """)
+    List<Object[]> countLinkedBoardsByCompetitionIds(@Param("competitionIds") List<Long> competitionIds);
+
     /**
      * to-one 연관(content, category, createdBy, 프로필 이미지)을 한 번에 fetch join.
      * to-many 컬렉션(tags, imageFiles)은 default_batch_fetch_size 로 처리 (#200).

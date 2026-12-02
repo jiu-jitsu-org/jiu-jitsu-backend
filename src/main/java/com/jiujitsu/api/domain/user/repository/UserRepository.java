@@ -55,6 +55,31 @@ public interface UserRepository extends JpaRepository<User, Long>, JpaSpecificat
 
     long countByStatus(UserStatus status);
 
+    long countByStatusNot(UserStatus status);
+
+    // 일별 신규 가입 수 [year, month, day, count]
+    @Query("""
+            SELECT YEAR(u.createdAt), MONTH(u.createdAt), DAY(u.createdAt), COUNT(u)
+            FROM User u
+            WHERE u.status <> :excluded AND u.createdAt >= :from AND u.createdAt < :to
+            GROUP BY YEAR(u.createdAt), MONTH(u.createdAt), DAY(u.createdAt)
+            ORDER BY YEAR(u.createdAt), MONTH(u.createdAt), DAY(u.createdAt)
+            """)
+    List<Object[]> countDailySignups(@Param("excluded") UserStatus excluded,
+                                     @Param("from") LocalDateTime from,
+                                     @Param("to") LocalDateTime to);
+
+    // 월별 신규 가입 수 [year, month, count]
+    @Query("""
+            SELECT YEAR(u.createdAt), MONTH(u.createdAt), COUNT(u)
+            FROM User u
+            WHERE u.status <> :excluded AND u.createdAt >= :from
+            GROUP BY YEAR(u.createdAt), MONTH(u.createdAt)
+            ORDER BY YEAR(u.createdAt), MONTH(u.createdAt)
+            """)
+    List<Object[]> countMonthlySignups(@Param("excluded") UserStatus excluded,
+                                       @Param("from") LocalDateTime from);
+
     /**
      * 같은 유저의 동시 요청 직렬화용 행 잠금 (관장/사범 인증 신청 중복 생성 방지)
      */

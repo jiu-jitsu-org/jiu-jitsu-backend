@@ -5,6 +5,7 @@ import com.jiujitsu.api.domain.community.board.service.BoardCategoryService;
 import com.jiujitsu.api.domain.community.board.service.BoardHideService;
 import com.jiujitsu.api.domain.community.board.service.BoardSearchMissService;
 import com.jiujitsu.api.domain.community.board.service.BoardService;
+import com.jiujitsu.api.domain.community.board.service.BoardStatsLoggingService;
 import com.jiujitsu.api.domain.community.content.dto.ContentLikeResponse;
 import com.jiujitsu.api.domain.community.content.dto.ContentViewResponse;
 import com.jiujitsu.api.domain.community.content.dto.ContentSaveResponse;
@@ -37,6 +38,7 @@ public class BoardController {
     private final BoardCategoryService boardCategoryService;
     private final BoardHideService boardHideService;
     private final BoardSearchMissService boardSearchMissService;
+    private final BoardStatsLoggingService boardStatsLoggingService;
     private final ContentService contentService;
 
     /**
@@ -71,6 +73,7 @@ public class BoardController {
         Page<BoardListResponse> result = boardService.getList(boardListRequest, pageable);
         // 검색 0건 기록은 목록 조회 트랜잭션이 끝난 뒤에 (#266)
         boardSearchMissService.recordIfNoPosts(boardListRequest, pageable, result.getTotalElements());
+        boardStatsLoggingService.record(boardListRequest, pageable, result.getTotalElements());
         return result;
     }
 
