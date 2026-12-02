@@ -9,4 +9,6 @@ public interface StatusLinkCandidateRepository extends JpaRepository<StatusLinkC
     void deleteAllByCompetitionIdAndStatus(Long competitionId, LinkCandidateStatus status);
 
     java.util.List<StatusLinkCandidate> findAllByStatus(LinkCandidateStatus status);
+
+    long countByStatus(LinkCandidateStatus status);
 }

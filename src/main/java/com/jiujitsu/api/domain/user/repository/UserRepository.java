@@ -80,6 +80,15 @@ public interface UserRepository extends JpaRepository<User, Long>, JpaSpecificat
     List<Object[]> countMonthlySignups(@Param("excluded") UserStatus excluded,
                                        @Param("from") LocalDateTime from);
 
+    // 대시보드용 — 기간 내 신규 가입 수
+    @Query("""
+            SELECT COUNT(u) FROM User u
+            WHERE u.status <> :excluded AND u.createdAt >= :from AND u.createdAt < :to
+            """)
+    long countSignupsBetween(@Param("excluded") UserStatus excluded,
+                             @Param("from") LocalDateTime from,
+                             @Param("to") LocalDateTime to);
+
     /**
      * 같은 유저의 동시 요청 직렬화용 행 잠금 (관장/사범 인증 신청 중복 생성 방지)
      */

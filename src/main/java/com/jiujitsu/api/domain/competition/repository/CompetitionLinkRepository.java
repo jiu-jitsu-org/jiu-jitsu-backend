@@ -22,4 +22,9 @@ public interface CompetitionLinkRepository extends JpaRepository<CompetitionLink
     @org.springframework.data.jpa.repository.Query(
             "SELECT l FROM CompetitionLink l WHERE l.checkNeededReason IS NOT NULL")
     List<CompetitionLink> findAllWithCheckNeeded();
+
+    // 대시보드용
+    @org.springframework.data.jpa.repository.Query(
+            "SELECT COUNT(l) FROM CompetitionLink l WHERE l.checkNeededReason IS NOT NULL")
+    long countWithCheckNeeded();
 }
