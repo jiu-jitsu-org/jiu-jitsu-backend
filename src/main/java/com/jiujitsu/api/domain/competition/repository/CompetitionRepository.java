@@ -74,4 +74,12 @@ public interface CompetitionRepository extends JpaRepository<Competition, Long>,
 
     @Query("SELECT c.viewCount FROM Competition c WHERE c.id = :id")
     long findViewCountById(@Param("id") Long id);
+
+    // 통계용 대회 목록 (페이징, 관심 수 내림차순은 서비스에서 처리)
+    @Query("""
+            SELECT c FROM Competition c
+            WHERE c.published = true
+            ORDER BY c.openDate DESC, c.id DESC
+            """)
+    org.springframework.data.domain.Page<Competition> findPublishedForStats(Pageable pageable);
 }
