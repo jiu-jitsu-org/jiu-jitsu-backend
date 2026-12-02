@@ -111,6 +111,14 @@ public interface CommunityCommentsRepository extends JpaRepository<CommunityComm
             """)
     List<CommunityComments> findRepliesByParentId(@Param("parentId") Long parentId, Pageable pageable);
 
+    // 댓글을 한 번이라도 작성한 유저 수 (삭제 제외)
+    @Query("""
+            SELECT COUNT(DISTINCT c.createdBy.id)
+            FROM CommunityComments c
+            WHERE c.deletedAt IS NULL
+            """)
+    long countDistinctAuthors();
+
     @Query("""
             SELECT DISTINCT c.content.id
             FROM CommunityComments c

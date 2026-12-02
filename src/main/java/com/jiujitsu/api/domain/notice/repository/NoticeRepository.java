@@ -20,6 +20,7 @@ import java.util.Set;
 @Repository
 public interface NoticeRepository extends JpaRepository<Notice, Long> {
     List<Notice> findByUserId(Long userId);
+    List<Notice> findByUserIdAndIdLessThanEqual(Long userId, Long id);
     // 알림함 순서: 알림 시각(좋아요 카드는 마지막 푸시 시각) 최신순
     List<Notice> findByUserIdOrderByNotifiedAtDescIdDesc(Long userId);
     List<Notice> findByUserIdAndIsReadFalse(Long userId);

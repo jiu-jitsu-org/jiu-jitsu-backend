@@ -65,6 +65,7 @@ public class BoardService {
     private final CommunityProfileService communityProfileService;
     private final CompetitionQueryService competitionQueryService;
     private final ProfanityFilter profanityFilter;
+    private final com.jiujitsu.api.domain.community.board.repository.BoardIdempotencyKeyRepository boardIdempotencyKeyRepository;
 
     private static final int COMPETITION_STORY_LIMIT = 5;
     private static final int SEARCH_WORD_LIMIT = 10;
@@ -104,6 +105,13 @@ public class BoardService {
         }
         if (competitionId != null) {
             condition = condition.and(BoardSpecifications.inCompetition(competitionId));
+        }
+        // 커서 페이징: cursorId(contentId) 가 있으면 그 글 다음부터 조회 (page=0 고정)
+        if (boardListRequest.cursorId() != null) {
+            Board cursorBoard = boardRepository.findByContent_Id(boardListRequest.cursorId())
+                    .orElseThrow(() -> new ErrorException(ErrorCode.BOARD_NOT_FOUND));
+            condition = condition.and(BoardSpecifications.beforeCursor(cursorBoard.getCreatedAt(), cursorBoard.getId()));
+            pageable = PageRequest.of(0, pageable.getPageSize(), pageable.getSort());
         }
         Page<Board> page = boardRepository.findAll(condition, pageable);
 
@@ -226,14 +234,28 @@ public class BoardService {
 
     /**
      * 게시물 작성
+     * - idempotencyKey 가 있으면 같은 키로 이미 만들어진 글을 반환 (중복 등록 방지, #321)
      */
-    public BoardResponse create(BoardCreateRequest request) {
+    public BoardResponse create(BoardCreateRequest request, String idempotencyKey) {
+        // 로그인 유저 조회 (중복 방지 키 확인에 user.getId() 필요)
+        User user = authenticationFacade.getCurrentUser();
+
+        // 중복 방지 키 확인: 같은 키로 이미 등록된 글이 있으면 그 글을 반환
+        if (idempotencyKey != null) {
+            Optional<com.jiujitsu.api.domain.community.board.entity.BoardIdempotencyKey> existing =
+                    boardIdempotencyKeyRepository.findByKeyAndUserId(idempotencyKey, user.getId());
+            if (existing.isPresent()) {
+                Board existingBoard = boardRepository.findByContent_Id(existing.get().getContentId())
+                        .orElseThrow(() -> new ErrorException(ErrorCode.BOARD_NOT_FOUND));
+                return boardMapper.toResponse(existingBoard, user,
+                        communityProfileService.findProfile(user).orElse(null),
+                        getCompetitionCard(existingBoard));
+            }
+        }
+
         // 금칙어 검사 (제목·본문·태그)
         profanityFilter.validate(request.title(), request.bodyOrEmpty());
         profanityFilter.validateTags(request.tagsOrEmpty());
-
-        // 로그인 유저 조회
-        User user = authenticationFacade.getCurrentUser();
 
         // 등록 카테고리 조회
         BoardCategory category = boardCategoryService.findActiveCategory(request.categoryId());
@@ -247,6 +269,17 @@ public class BoardService {
         // Board 생성
         Board board = boardFactory.createBoard(category, content, competition, request.title(), request.bodyOrEmpty(), request.tagsOrEmpty());
         board = boardRepository.save(board);
+
+        // 중복 방지 키 저장 (있을 때만)
+        if (idempotencyKey != null) {
+            boardIdempotencyKeyRepository.save(
+                    com.jiujitsu.api.domain.community.board.entity.BoardIdempotencyKey.builder()
+                            .key(idempotencyKey)
+                            .userId(user.getId())
+                            .contentId(board.getContent().getId())
+                            .createdAt(java.time.LocalDateTime.now())
+                            .build());
+        }
 
         // dto 생성
         return boardMapper.toResponse(board, user, communityProfileService.findProfile(user).orElse(null), getCompetitionCard(board));
