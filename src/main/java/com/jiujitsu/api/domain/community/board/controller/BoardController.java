@@ -89,12 +89,20 @@ public class BoardController {
 
     @Operation(summary = "게시글 생성", description = "새 게시글을 생성합니다. competitionId 로 공개 대회를 연결할 수 있습니다(선택, 카테고리와 무관).\n\n"
             + "- 내용은 선택. 생략 · 빈 값 · 공백만이면 \"\" 로 저장하고 응답 body 도 \"\"\n"
-            + "- 제목 45자 · 본문 3,000자까지. 넘으면 400 R0002")
+            + "- 제목 45자 · 본문 3,000자까지. 넘으면 400 R0002\n\n"
+            + "중복 방지 (Idempotency-Key 헤더, 선택)\n"
+            + "- 요청마다 UUID 등 고유한 값을 헤더로 보내면, 같은 키로 재시도 시 새 글을 만들지 않고 처음 만들어진 글을 그대로 반환합니다\n"
+            + "- 키는 최대 128자, 보관 24시간\n"
+            + "- 키 없이 보내면 기존처럼 매 요청마다 새 글이 생성됩니다")
     @LoginErrorExamples
     @ApiErrorCodeExamples({ErrorCode.BOARD_CATEGORY_NOT_FOUND, ErrorCode.REQUIRED_PARAMETER, ErrorCode.WRONG_PARAMETER, ErrorCode.COMPETITION_NOT_FOUND})
     @PostMapping
-    public BoardResponse create(@Valid @RequestBody BoardCreateRequest request) {
-        return boardService.create(request);
+    public BoardResponse create(
+            @Valid @RequestBody BoardCreateRequest request,
+            @Parameter(name = "Idempotency-Key", description = "중복 방지 키 (선택, 최대 128자). 같은 키로 재시도 시 처음 만든 글을 그대로 반환", required = false)
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey
+    ) {
+        return boardService.create(request, idempotencyKey);
     }
 
     @Operation(summary = "게시글 수정", description = "게시글을 수정합니다.\n\n"
