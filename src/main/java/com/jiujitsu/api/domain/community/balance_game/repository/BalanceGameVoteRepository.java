@@ -102,6 +102,10 @@ public interface BalanceGameVoteRepository extends JpaRepository<BalanceGameVote
             """)
     Page<BalanceGameVote> findMyVotes(@Param("user") User user, Pageable pageable);
 
+    // 대시보드용 — 기간 내 투표 수
+    @Query("SELECT COUNT(v) FROM BalanceGameVote v WHERE v.createdAt >= :from AND v.createdAt < :to")
+    long countVotesBetween(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+
     // 일별 참여 수 [year, month, day, count]
     @Query("""
             SELECT YEAR(v.createdAt), MONTH(v.createdAt), DAY(v.createdAt), COUNT(v)

@@ -45,4 +45,19 @@ public interface ReportRepository extends JpaRepository<Report, Long> {
             """)
     List<ReportCountProjection> countByReportTypeAndTargetIds(@Param("reportType") ReportType reportType,
                                                               @Param("targetIds") List<Long> targetIds);
+
+    // 대시보드용 — 현재 숨김 상태인 게시글·댓글의 신고 건수 (처리 대기 중인 미처리 신고 근사값)
+    @Query("""
+            SELECT COUNT(DISTINCT r.targetId) FROM Report r
+            WHERE r.reportType = com.jiujitsu.api.domain.community.report.entity.ReportType.BOARD
+              AND EXISTS (SELECT 1 FROM Board b WHERE b.content.id = r.targetId AND b.hiddenAt IS NOT NULL)
+            """)
+    long countHiddenBoardReports();
+
+    @Query("""
+            SELECT COUNT(DISTINCT r.targetId) FROM Report r
+            WHERE r.reportType = com.jiujitsu.api.domain.community.report.entity.ReportType.COMMENT
+              AND EXISTS (SELECT 1 FROM CommunityComments c WHERE c.id = r.targetId AND c.hiddenAt IS NOT NULL)
+            """)
+    long countHiddenCommentReports();
 }
