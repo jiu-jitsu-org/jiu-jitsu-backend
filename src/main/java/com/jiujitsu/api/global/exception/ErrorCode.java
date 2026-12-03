@@ -34,6 +34,7 @@ public enum ErrorCode {
     COMPETITION_INFO_REPORT_NOT_FOUND(404, "C0014", "존재하지 않는 대회 정보 제보입니다."),
     COMPETITION_SOURCE_NOT_FOUND(404, "C0017", "대회 출처 정보가 없습니다."),
     COMPETITION_SOURCE_ALREADY_EXISTS(400, "R0018", "이 대회에 이미 출처가 연결되어 있습니다."),
+    BOARD_NOT_LINKED_TO_COMPETITION(400, "R0019", "이 대회에 연결되지 않은 게시글입니다."),
     ANNOUNCEMENT_NOT_FOUND(404, "C0015", "존재하지 않는 공지입니다."),
     BANNED_WORD_DETECTED(400, "C0016", "금칙어가 포함되어 있습니다."),
     BANNED_WORD_NOT_FOUND(404, "S0001", "존재하지 않는 금칙어입니다."),

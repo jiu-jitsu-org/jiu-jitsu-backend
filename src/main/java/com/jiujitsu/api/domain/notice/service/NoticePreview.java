@@ -41,7 +41,7 @@ public class NoticePreview {
                               Function<Long, String> boardTitleOf,
                               Function<Long, CommunityComments> commentOf) {
         return switch (pushType) {
-            case CONTENTS_LIKE -> contentId == null ? null : boardTitleOf.apply(contentId);
+            case CONTENTS_LIKE, LINKED_COMPETITION_CHANGED -> contentId == null ? null : boardTitleOf.apply(contentId);
             case NEW_COMMENTS, NEW_CHILD_COMMENTS, COMMENTS_LIKE ->
                     refId == null ? null : commentPreview(commentOf.apply(refId));
             default -> null;

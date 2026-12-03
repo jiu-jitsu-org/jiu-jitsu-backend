@@ -23,7 +23,9 @@ public enum FcmPushType {
     COMPETITION_EARLY_BIRD_DEADLINE("얼리버드 마감 내일", null, COMPETITION),
     COMPETITION_REGISTRATION_DEADLINE("접수 마감 내일", null, COMPETITION),
     // 끝난 밸런스 게임 결과 알림 (#291). 제목·본문은 판마다 달라 발송 지점이 정한다 (여기 값은 타이틀 없는 판의 제목)
-    BALANCE_RESULT("밸런스 게임 결과가 나왔어요", null, NoticeGroupType.BALANCE_RESULT);
+    BALANCE_RESULT("밸런스 게임 결과가 나왔어요", null, NoticeGroupType.BALANCE_RESULT),
+    // 운영자가 연결 글의 대회를 바꾸거나 해제할 때 글 작성자에게 보내는 알림
+    LINKED_COMPETITION_CHANGED("대회 연결이 변경됐어요.", null, COMMUNITY);
 
     private String title;
     private String body;
