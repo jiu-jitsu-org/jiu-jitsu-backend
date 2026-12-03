@@ -50,6 +50,8 @@ public interface CompetitionRepository extends JpaRepository<Competition, Long>,
     // 대회 탭에 노출되는 공개 대회만 (미공개 카탈로그 엔트리는 없는 대회로 본다)
     Optional<Competition> findByIdAndPublishedTrue(Long id);
 
+    boolean existsBySearchNameAndCompetitionYear(String searchName, int competitionYear);
+
     List<Competition> findAllByIdInAndPublishedTrue(Collection<Long> ids);
 
     // 대회 탭 지역 필터에서 고를 수 있는 시·도 — 지난 대회 포함 공개 대회 전체 기준, 지역 없는 대회는 뺀다

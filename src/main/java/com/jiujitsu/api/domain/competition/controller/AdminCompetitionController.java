@@ -5,16 +5,19 @@ import com.jiujitsu.api.domain.competition.dto.AdminCompetitionListItem;
 import com.jiujitsu.api.domain.competition.dto.AdminCompetitionListRequest;
 import com.jiujitsu.api.domain.competition.dto.AdminCompetitionRequest;
 import com.jiujitsu.api.domain.competition.dto.AdminCompetitionSaveResponse;
+import com.jiujitsu.api.domain.competition.dto.AdminLinkedPostResponse;
 import com.jiujitsu.api.domain.competition.dto.CompetitionCreateRequest;
 import com.jiujitsu.api.domain.competition.dto.CompetitionLinkRequest;
 import com.jiujitsu.api.domain.competition.dto.CompetitionSourceRequest;
 import com.jiujitsu.api.domain.competition.dto.CompetitionSourceResponse;
 import com.jiujitsu.api.domain.competition.dto.EarlyCloseRequest;
+import com.jiujitsu.api.domain.competition.dto.LinkedPostReassignRequest;
 import com.jiujitsu.api.domain.competition.entity.CompetitionLinkType;
 import com.jiujitsu.api.domain.competition.dto.CompetitionCreateResponse;
 import com.jiujitsu.api.domain.competition.service.AdminCompetitionLinkService;
 import com.jiujitsu.api.domain.competition.service.AdminCompetitionService;
 import com.jiujitsu.api.domain.competition.service.AdminCompetitionSourceService;
+import com.jiujitsu.api.domain.competition.service.AdminLinkedPostService;
 import com.jiujitsu.api.domain.competition.service.CompetitionService;
 import com.jiujitsu.api.global.exception.ErrorCode;
 import com.jiujitsu.api.global.exception.annotation.ApiErrorCodeExamples;
@@ -28,6 +31,7 @@ import lombok.RequiredArgsConstructor;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -51,6 +55,7 @@ public class AdminCompetitionController {
     private final AdminCompetitionService adminCompetitionService;
     private final AdminCompetitionLinkService adminCompetitionLinkService;
     private final AdminCompetitionSourceService adminCompetitionSourceService;
+    private final AdminLinkedPostService adminLinkedPostService;
 
     @Operation(
             summary = "자동완성용 대회 일괄 등록",
@@ -254,5 +259,45 @@ public class AdminCompetitionController {
     public void unlinkSource(
             @Parameter(description = "대회 ID", required = true) @PathVariable Long competitionId) {
         adminCompetitionSourceService.unlink(competitionId);
+    }
+
+    @Operation(
+            summary = "연결 글 목록",
+            description = "특정 대회에 연결된 게시글 목록을 최신순으로 조회합니다. 숨김 게시글도 포함됩니다. (ROLE_ADMIN 필요)"
+    )
+    @ApiErrorCodeExamples({ErrorCode.COMPETITION_NOT_FOUND})
+    @GetMapping("/{competitionId}/linked-posts")
+    public Page<AdminLinkedPostResponse> getLinkedPosts(
+            @Parameter(description = "대회 ID", required = true) @PathVariable Long competitionId,
+            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable
+    ) {
+        return adminLinkedPostService.getLinkedPosts(competitionId, pageable);
+    }
+
+    @Operation(
+            summary = "연결 글 대회 변경",
+            description = "게시글의 연결 대회를 다른 대회로 변경합니다. 글 작성자에게 알림이 발송됩니다. (ROLE_ADMIN 필요)"
+    )
+    @ApiErrorCodeExamples({ErrorCode.COMPETITION_NOT_FOUND, ErrorCode.BOARD_NOT_FOUND, ErrorCode.BOARD_NOT_LINKED_TO_COMPETITION})
+    @PatchMapping("/{competitionId}/linked-posts/{boardId}/reassign")
+    public void reassignLinkedPost(
+            @Parameter(description = "대회 ID", required = true) @PathVariable Long competitionId,
+            @Parameter(description = "게시글 ID", required = true) @PathVariable Long boardId,
+            @Valid @RequestBody LinkedPostReassignRequest request
+    ) {
+        adminLinkedPostService.reassign(competitionId, boardId, request);
+    }
+
+    @Operation(
+            summary = "연결 글 대회 연결 해제",
+            description = "게시글의 대회 연결을 해제합니다. 글은 그대로 커뮤니티 피드에 남습니다. 글 작성자에게 알림이 발송됩니다. (ROLE_ADMIN 필요)"
+    )
+    @ApiErrorCodeExamples({ErrorCode.COMPETITION_NOT_FOUND, ErrorCode.BOARD_NOT_FOUND, ErrorCode.BOARD_NOT_LINKED_TO_COMPETITION})
+    @DeleteMapping("/{competitionId}/linked-posts/{boardId}/unlink")
+    public void unlinkPost(
+            @Parameter(description = "대회 ID", required = true) @PathVariable Long competitionId,
+            @Parameter(description = "게시글 ID", required = true) @PathVariable Long boardId
+    ) {
+        adminLinkedPostService.unlink(competitionId, boardId);
     }
 }

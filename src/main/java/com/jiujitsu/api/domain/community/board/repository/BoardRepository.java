@@ -67,6 +67,11 @@ public interface BoardRepository extends JpaRepository<Board, Long>, JpaSpecific
             Pageable pageable);
 
     @EntityGraph(attributePaths = {"content", "category", "createdBy", "createdBy.profileImageFile"})
+    @Query(value = "SELECT b FROM Board b WHERE b.competition.id = :competitionId",
+           countQuery = "SELECT COUNT(b) FROM Board b WHERE b.competition.id = :competitionId")
+    Page<Board> findByCompetitionId(@Param("competitionId") Long competitionId, Pageable pageable);
+
+    @EntityGraph(attributePaths = {"content", "category", "createdBy", "createdBy.profileImageFile"})
     @Query("""
     SELECT b
     FROM ContentSave cs
