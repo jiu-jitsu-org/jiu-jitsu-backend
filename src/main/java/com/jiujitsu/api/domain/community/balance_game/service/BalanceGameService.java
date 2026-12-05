@@ -22,6 +22,7 @@ import com.jiujitsu.api.domain.community.content.service.ContentService;
 import com.jiujitsu.api.domain.notice.service.NoticeService;
 import com.jiujitsu.api.domain.user.entity.User;
 import com.jiujitsu.api.domain.user.service.AuthenticationFacade;
+import com.jiujitsu.api.domain.user.service.SuspensionGuard;
 import com.jiujitsu.api.global.exception.ErrorCode;
 import com.jiujitsu.api.global.exception.ErrorException;
 import lombok.RequiredArgsConstructor;
@@ -63,6 +64,7 @@ public class BalanceGameService {
     private final ContentService contentService;
     private final NoticeService noticeService;
     private final AuthenticationFacade authenticationFacade;
+    private final SuspensionGuard suspensionGuard;
 
     /**
      * 커뮤니티 메인 - 현재 진행중인 밸런스 게임 조회
@@ -158,6 +160,7 @@ public class BalanceGameService {
      */
     public BalanceGameResponse vote(Long contentId, BalanceGameOption option) {
         User user = authenticationFacade.getCurrentUser();
+        suspensionGuard.checkWriteAllowed(user);
 
         BalanceGame game = balanceGameRepository.findByContentId(contentId)
                 .orElseThrow(() -> new ErrorException(ErrorCode.BALANCE_GAME_NOT_FOUND));

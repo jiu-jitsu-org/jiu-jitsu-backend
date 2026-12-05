@@ -15,6 +15,7 @@ import com.jiujitsu.api.domain.community.content.repository.ContentSaveRepositor
 import com.jiujitsu.api.domain.notice.event.LikeNoticeEvent;
 import com.jiujitsu.api.domain.user.entity.User;
 import com.jiujitsu.api.domain.user.service.AuthenticationFacade;
+import com.jiujitsu.api.domain.user.service.SuspensionGuard;
 import com.jiujitsu.api.global.exception.ErrorCode;
 import com.jiujitsu.api.global.exception.ErrorException;
 import com.jiujitsu.api.global.fcm.entity.FcmPushType;
@@ -38,6 +39,7 @@ import java.util.stream.Collectors;
 public class ContentService {
     private final TransactionTemplate transactionTemplate;
     private final AuthenticationFacade authenticationFacade;
+    private final SuspensionGuard suspensionGuard;
     private final ContentRepository contentRepository;
     private final ContentLikeRepository contentLikeRepository;
     private final ContentLikeMapper contentLikeMapper;
@@ -84,6 +86,7 @@ public class ContentService {
     private ContentLikeResponse toggleLike(Long id) {
         // 로그인 유저 정보 조회
         User user = authenticationFacade.getCurrentUser();
+        suspensionGuard.checkWriteAllowed(user);
 
         // 게시물 조회
         Content content = contentRepository.findById(id)

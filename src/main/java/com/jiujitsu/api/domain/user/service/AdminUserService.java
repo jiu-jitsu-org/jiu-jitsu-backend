@@ -184,10 +184,11 @@ public class AdminUserService {
         Account operator = adminAuthFacade.getCurrentAccount();
         sanction.release(operator, req.reason());
 
-        // 더 이상 활성 제재가 없으면 계정 복구
-        boolean hasOtherActive = sanctionRepository.findActiveSanctions(userId).stream()
-                .anyMatch(s -> !s.getId().equals(sanctionId));
-        if (!hasOtherActive) {
+        // 차단 효과가 있는 활성 제재가 없으면 계정 복구 (WARNING 은 차단 아님)
+        boolean hasOtherBlocking = sanctionRepository.findActiveSanctions(userId).stream()
+                .filter(s -> !s.getId().equals(sanctionId))
+                .anyMatch(s -> s.getType() == SanctionType.SUSPENSION || s.getType() == SanctionType.PERMANENT_BAN);
+        if (!hasOtherBlocking) {
             User user = findUser(userId);
             user.restore();
         }

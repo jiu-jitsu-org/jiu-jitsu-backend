@@ -25,6 +25,7 @@ import com.jiujitsu.api.domain.user.entity.User;
 import com.jiujitsu.api.domain.user.entity.UserStatus;
 import com.jiujitsu.api.domain.user.repository.UserRepository;
 import com.jiujitsu.api.domain.user.service.AuthenticationFacade;
+import com.jiujitsu.api.domain.user.service.SuspensionGuard;
 import com.jiujitsu.api.domain.user.service.UserBlockService;
 import com.jiujitsu.api.global.exception.ErrorCode;
 import com.jiujitsu.api.global.exception.ErrorException;
@@ -66,6 +67,7 @@ public class BoardService {
     private final CompetitionQueryService competitionQueryService;
     private final ProfanityFilter profanityFilter;
     private final com.jiujitsu.api.domain.community.board.repository.BoardIdempotencyKeyRepository boardIdempotencyKeyRepository;
+    private final SuspensionGuard suspensionGuard;
 
     private static final int COMPETITION_STORY_LIMIT = 5;
     private static final int SEARCH_WORD_LIMIT = 10;
@@ -239,6 +241,7 @@ public class BoardService {
     public BoardResponse create(BoardCreateRequest request, String idempotencyKey) {
         // 로그인 유저 조회 (중복 방지 키 확인에 user.getId() 필요)
         User user = authenticationFacade.getCurrentUser();
+        suspensionGuard.checkWriteAllowed(user);
 
         // 중복 방지 키 확인: 같은 키로 이미 등록된 글이 있으면 그 글을 반환
         if (idempotencyKey != null) {
@@ -294,7 +297,9 @@ public class BoardService {
                 .orElseThrow(() -> new ErrorException(ErrorCode.BOARD_NOT_FOUND));
 
         // 권한 체크
-        board.validateOwner(authenticationFacade.getCurrentUser());
+        User user = authenticationFacade.getCurrentUser();
+        suspensionGuard.checkWriteAllowed(user);
+        board.validateOwner(user);
 
         // 금칙어 검사 (제목·본문·태그)
         profanityFilter.validate(request.getTitle(), request.getBody());
