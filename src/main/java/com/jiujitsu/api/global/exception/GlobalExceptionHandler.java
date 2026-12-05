@@ -18,11 +18,26 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
+import java.time.LocalDateTime;
 import java.util.Set;
 
 @Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    private record SuspendedData(LocalDateTime suspendedUntil) {}
+
+    @ExceptionHandler(SuspendedException.class)
+    public ResponseEntity<ApiResponse<SuspendedData>> handleSuspendedException(SuspendedException e, HttpServletRequest request) {
+        ErrorCode errorCode = e.getErrorCode();
+        log.warn("정지된 계정 쓰기 시도: {}", e.getMessage());
+        request.setAttribute("api.error.type", e.getClass().getSimpleName());
+        request.setAttribute("api.error.message", errorCode.getMessage());
+        return ResponseEntity
+                .status(HttpStatus.valueOf(errorCode.getStatus()))
+                .body(new ApiResponse<>(false, errorCode.getCode(), errorCode.getMessage(),
+                        new SuspendedData(e.getSuspendedUntil())));
+    }
 
     @ExceptionHandler(ErrorException.class)
     public ResponseEntity<ApiResponse<Object>> handleCustomException(ErrorException e, HttpServletRequest request) {

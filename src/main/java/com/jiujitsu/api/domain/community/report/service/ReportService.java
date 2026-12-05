@@ -17,6 +17,7 @@ import com.jiujitsu.api.domain.user.entity.User;
 import com.jiujitsu.api.domain.user.entity.UserStatus;
 import com.jiujitsu.api.domain.user.repository.UserRepository;
 import com.jiujitsu.api.domain.user.service.AuthenticationFacade;
+import com.jiujitsu.api.domain.user.service.SuspensionGuard;
 import com.jiujitsu.api.global.exception.ErrorCode;
 import com.jiujitsu.api.global.exception.ErrorException;
 import com.jiujitsu.api.global.util.ConstraintViolationUtil;
@@ -50,6 +51,7 @@ public class ReportService {
     private final UserRepository userRepository;
     private final TransactionTemplate transactionTemplate;
     private final AuthenticationFacade authenticationFacade;
+    private final SuspensionGuard suspensionGuard;
     private final ReportMapper reportMapper;
 
     /**
@@ -76,6 +78,7 @@ public class ReportService {
 
     private void saveReport(ReportCreateRequest request) {
         User reporter = authenticationFacade.getCurrentUser();
+        suspensionGuard.checkWriteAllowed(reporter);
 
         // 대상 검증 + 자기 신고 방지 (조회한 엔티티 재사용). 회원 신고는 숨길 대상이 없어 null
         // 중복 확인보다 먼저: 이미 신고한 회원이 그 뒤 탈퇴했으면 차단과 같이 없는 회원(404)으로 응답한다

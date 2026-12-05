@@ -12,6 +12,7 @@ import com.jiujitsu.api.domain.user.repository.UserAppInfoRepository;
 import com.jiujitsu.api.domain.user.repository.UserRepository;
 import com.jiujitsu.api.domain.user.service.sns.SnsClient;
 import com.jiujitsu.api.domain.user.service.sns.SnsClientFactory;
+import com.jiujitsu.api.domain.user.service.SuspensionGuard;
 import com.jiujitsu.api.global.exception.ErrorCode;
 import com.jiujitsu.api.global.exception.ErrorException;
 import com.jiujitsu.api.global.profanity.ProfanityFilter;
@@ -47,6 +48,7 @@ public class UserService {
     private final TokenBlacklistService tokenBlacklistService;
     private final JwtTokenProvider jwtTokenProvider;
     private final AuthenticationFacade authenticationFacade;
+    private final SuspensionGuard suspensionGuard;
     private final SnsClientFactory snsClientFactory;
     private final UserFactory userFactory;
     private final UserMapper userMapper;
@@ -168,6 +170,7 @@ public class UserService {
     public UserProfileResponse updateProfileNickname(String nickname) {
         // 사용자 조회
         User user = authenticationFacade.getCurrentUser();
+        suspensionGuard.checkWriteAllowed(user);
 
         // 닉네임 중복체크
         validateNickname(nickname);
@@ -182,6 +185,7 @@ public class UserService {
      */
     public UserProfileResponse updateProfileImage(Long imageFileId) {
         User user = authenticationFacade.getCurrentUser();
+        suspensionGuard.checkWriteAllowed(user);
         ImageFile imageFile = imageFileRepository.findById(imageFileId)
                 .orElseThrow(() -> new ErrorException(ErrorCode.IMAGE_FILE_NOT_FOUND));
         imageFile.activate();

@@ -32,6 +32,7 @@ import com.jiujitsu.api.domain.user.entity.User;
 import com.jiujitsu.api.domain.user.entity.UserStatus;
 import com.jiujitsu.api.domain.user.repository.UserRepository;
 import com.jiujitsu.api.domain.user.service.AuthenticationFacade;
+import com.jiujitsu.api.domain.user.service.SuspensionGuard;
 import com.jiujitsu.api.domain.user.service.UserBlockService;
 import com.jiujitsu.api.global.exception.ErrorCode;
 import com.jiujitsu.api.global.exception.ErrorException;
@@ -82,6 +83,7 @@ public class CommunityCommentsService {
     private final CommentLikeMapper commentLikeMapper;
     private final CommunityProfileService communityProfileService;
     private final ProfanityFilter profanityFilter;
+    private final SuspensionGuard suspensionGuard;
 
 
     private static final int INITIAL_CHILD_LIMIT = 3;
@@ -225,6 +227,7 @@ public class CommunityCommentsService {
 
         // 로그인 확인
         User user = authenticationFacade.getCurrentUser();
+        suspensionGuard.checkWriteAllowed(user);
 
         // 컨텐츠 조회
         Content content = contentRepository.findById(request.contentId())
@@ -351,6 +354,7 @@ public class CommunityCommentsService {
     private CommentLikeResponse toggleCommentLike(CommentLikeRequest request) {
         // 로그인 유저 정보 조회
         User user = authenticationFacade.getCurrentUser();
+        suspensionGuard.checkWriteAllowed(user);
 
         // 댓글 조회
         CommunityComments comment = communityCommentsRepository.findById(request.commentId())

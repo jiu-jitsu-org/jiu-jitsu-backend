@@ -53,6 +53,8 @@ public interface UserRepository extends JpaRepository<User, Long>, JpaSpecificat
     @Query("SELECT u FROM User u WHERE u.deletedAt IS NOT NULL ORDER BY u.deletedAt DESC")
     Page<User> findWithdrawals(Pageable pageable);
 
+    List<User> findByStatus(UserStatus status);
+
     long countByStatus(UserStatus status);
 
     long countByStatusNot(UserStatus status);

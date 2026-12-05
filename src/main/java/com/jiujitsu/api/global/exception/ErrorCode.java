@@ -81,6 +81,7 @@ public enum ErrorCode {
     SANCTION_NOT_FOUND(404, "U0014", "존재하지 않는 제재 내역입니다."),
     SANCTION_ALREADY_RELEASED(400, "U0015", "이미 해제된 제재입니다."),
     SANCTION_DURATION_REQUIRED(400, "U0016", "일시정지 제재는 durationDays가 필요합니다."),
+    USER_SUSPENDED(403, "U0017", "정지된 계정입니다. 쓰기 기능이 제한됩니다."),
     PROFILE_NOT_FOUND(404, "U0011", "존재하지 않는 회원입니다."),
     /**
      * 인증 에러
