@@ -46,3 +46,4 @@ deploy/secrets/*.json
 
 # local design docs
 docs/
+!docs/update/
